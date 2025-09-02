@@ -49,7 +49,7 @@ class NotificationManager {
     
     func scheduleColdChainReminder() {
         let content = UNMutableNotificationContent()
-        content.title = "冷链恢复提醒"
+        content.title = "❄️ 冷链恢复提醒"
         content.body = "您的专注链条已进入冷链，请在3天内完成2次专注来恢复链条"
         content.sound = .default
         
@@ -60,6 +60,38 @@ class NotificationManager {
         UNUserNotificationCenter.current().add(request) { error in
             if let error = error {
                 print("安排冷链提醒失败: ", error)
+            }
+        }
+    }
+    
+    func scheduleChainCompletionNotification(chainNumber: Int) {
+        let content = UNMutableNotificationContent()
+        content.title = "🎉 链条成就达成"
+        content.body = "恭喜您完成了第 #\(chainNumber) 个专注链条！"
+        content.sound = .default
+        
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+        let request = UNNotificationRequest(identifier: "chainCompletion", content: content, trigger: trigger)
+        
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error {
+                print("安排链条完成通知失败: ", error)
+            }
+        }
+    }
+    
+    func scheduleColdChainRecoverySuccess(chainNumber: Int) {
+        let content = UNMutableNotificationContent()
+        content.title = "✨ 冷链恢复成功"
+        content.body = "太棒了！您的 #\(chainNumber) 链条已成功恢复！"
+        content.sound = .default
+        
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+        let request = UNNotificationRequest(identifier: "coldChainRecovery", content: content, trigger: trigger)
+        
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error {
+                print("安排冷链恢复通知失败: ", error)
             }
         }
     }

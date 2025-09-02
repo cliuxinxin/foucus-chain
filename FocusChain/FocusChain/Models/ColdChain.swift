@@ -7,6 +7,7 @@ public class ColdChain: NSManagedObject {
     @NSManaged public var createdAt: Date
     @NSManaged public var recoveryDays: Int32
     @NSManaged public var requiredSessions: Int32
+    @NSManaged public var status: String // "active", "recovered", "expired"
 }
 
 extension ColdChain {

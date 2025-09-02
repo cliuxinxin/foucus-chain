@@ -3,39 +3,62 @@ import SwiftUI
 struct FocusView: View {
     @EnvironmentObject var focusManager: FocusManager
     @State private var showDelayOptions = false
-    @State private var showExceptionAlert = false
-    @State private var exceptionType = ""
+    @State private var showExceptionDecision = false
+    @State private var currentExceptionType = ""
+    @State private var showExceptionInput = false
+    @State private var exceptionInputText = ""
     
     var body: some View {
         VStack(spacing: 30) {
-            // 链条编号显示
-            ChainIndicator(chainNumber: focusManager.currentChain)
+            // 神圣链条显示
+            SacredChainView(
+                chainNumber: focusManager.currentChain,
+                pressureLevel: focusManager.chainPressureLevel
+            )
             
             if focusManager.isFocusing {
                 // 专注中界面
-                FocusInProgressView()
+                FocusInProgressView(showExceptionInput: $showExceptionInput)
             } else {
                 // 开始专注界面
                 StartFocusView(showDelayOptions: $showDelayOptions)
             }
         }
         .padding()
-        .alert("遇到干扰", isPresented: $showExceptionAlert) {
-            TextField("干扰类型", text: $exceptionType)
-            Button("放行", action: handleExceptionAllow)
-            Button("终止链条", role: .destructive, action: focusManager.abandonFocusSession)
-            Button("取消", role: .cancel) {}
+        .sheet(isPresented: $showExceptionDecision) {
+            ExceptionDecisionView(exceptionType: currentExceptionType)
+        }
+        .alert("输入干扰类型", isPresented: $showExceptionInput) {
+            TextField("例如：接听电话、回复消息等", text: $exceptionInputText)
+            Button("确定") {
+                if !exceptionInputText.isEmpty {
+                    handleExceptionInput(exceptionInputText)
+                    exceptionInputText = ""
+                }
+            }
+            Button("取消", role: .cancel) {
+                exceptionInputText = ""
+            }
         } message: {
-            Text("请描述遇到的干扰类型。选择'放行'将创建例外规则，未来同类干扰将自动放行。")
+            Text("请描述您遇到的干扰类型")
         }
     }
     
-    private func handleExceptionAllow() {
-        guard !exceptionType.isEmpty else { return }
+    func handleExceptionInput(_ exceptionType: String) {
+        let result = focusManager.checkAndHandleException(exceptionType: exceptionType)
         
-        focusManager.createExceptionRule(exceptionType: exceptionType, isAllowed: true)
-        // 这里可以暂停计时器，等用户处理完干扰后继续
-        exceptionType = ""
+        switch result {
+        case .allowed:
+            // 已有允许规则，直接放行
+            break
+        case .denied:
+            // 已有拒绝规则，终止链条
+            focusManager.abandonFocusSession()
+        case .needsDecision:
+            // 需要用户决定
+            currentExceptionType = exceptionType
+            showExceptionDecision = true
+        }
     }
 }
 
@@ -58,21 +81,44 @@ struct ChainIndicator: View {
 
 struct FocusInProgressView: View {
     @EnvironmentObject var focusManager: FocusManager
+    @Binding var showExceptionInput: Bool
     
     var body: some View {
         VStack(spacing: 20) {
-            // 进度环
-            ProgressCircle(progress: 1.0 - (focusManager.focusTimeRemaining / (25 * 60)))
+            // 神圣进度环
+            SacredProgressRing(
+                progress: 1.0 - (focusManager.focusTimeRemaining / (25 * 60)),
+                chainNumber: focusManager.currentChain
+            )
             
             // 剩余时间
             Text(timeString(from: focusManager.focusTimeRemaining))
                 .font(.system(size: 24, weight: .medium, design: .monospaced))
             
-            // 警告提示
-            Text("若此刻放弃，链条 #\(focusManager.currentChain + 1) 将清零")
+            // 价值压缩反馈
+            Text(focusManager.valueCompressionMessage)
                 .font(.caption)
                 .foregroundColor(.red)
                 .multilineTextAlignment(.center)
+                .padding(.horizontal)
+            
+            // 干扰按钮
+            Button(action: { showExceptionInput = true }) {
+                HStack {
+                    Image(systemName: "exclamationmark.triangle")
+                    Text("遇到干扰")
+                }
+                .font(.caption)
+                .foregroundColor(.orange)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(Color.orange, lineWidth: 1)
+                )
+            }
+            
+            Spacer().frame(height: 20)
             
             // 放弃按钮
             Button(action: focusManager.abandonFocusSession) {
@@ -96,22 +142,59 @@ struct FocusInProgressView: View {
 struct StartFocusView: View {
     @EnvironmentObject var focusManager: FocusManager
     @Binding var showDelayOptions: Bool
+    @State private var ritualAnimation = false
     
     var body: some View {
-        VStack(spacing: 20) {
-            Button(action: focusManager.startFocusSession) {
-                Text("开始专注")
-                    .font(.title2.weight(.bold))
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 20)
-                    .background(Color.blue)
-                    .cornerRadius(15)
+        VStack(spacing: 30) {
+            // 仪式化的开始按钮
+            Button(action: {
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    ritualAnimation = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    focusManager.startFocusSession()
+                }
+            }) {
+                VStack(spacing: 12) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 30))
+                        .foregroundColor(.white)
+                        .scaleEffect(ritualAnimation ? 1.2 : 1.0)
+                    
+                    Text("开启神圣专注")
+                        .font(.title2.weight(.bold))
+                        .foregroundColor(.white)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 25)
+                .background(
+                    LinearGradient(
+                        colors: [.blue, .purple],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .cornerRadius(20)
+                .shadow(color: .blue.opacity(0.3), radius: 10, x: 0, y: 5)
+                .scaleEffect(ritualAnimation ? 0.95 : 1.0)
+            }
+            
+            // 价值压缩提示
+            if !focusManager.valueCompressionMessage.isEmpty {
+                Text(focusManager.valueCompressionMessage)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
             }
             
             Button(action: { showDelayOptions = true }) {
-                Text("延迟启动")
-                    .foregroundColor(.secondary)
+                HStack {
+                    Image(systemName: "clock")
+                    Text("延迟启动")
+                }
+                .font(.footnote)
+                .foregroundColor(.secondary)
             }
         }
         .sheet(isPresented: $showDelayOptions) {
